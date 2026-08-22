@@ -1,12 +1,9 @@
 import { enhancePrompt } from "./promptEnhancer";
 import { generateFallbackImage } from "./fallbackGenerator";
 
-export type ExecutionMode = 'local' | 'cloud' | 'auto';
-
 export interface EngineConfig {
   resolution: string;
   style: string;
-  mode?: ExecutionMode;
   seed?: number;
 }
 
@@ -184,20 +181,8 @@ class LocalInferenceEngine {
     config: EngineConfig,
     onProgress: EngineCallback
   ): Promise<string> {
-    const mode = config.mode || 'auto';
     const enhanced = enhancePrompt(prompt, config.style);
-    console.log(`[Engine] Generating image (Mode: ${mode}) with prompt:`, enhanced);
-
-    // If user explicitly chose Cloud mode, run direct cloud diffusion
-    if (mode === 'cloud') {
-      onProgress({
-        status: 'generating',
-        progress: 15,
-        message: 'Initializing Cloud Neural Diffusion Pipeline...',
-        activeMode: 'cloud_diffusion',
-      });
-      return await generateFallbackImage(enhanced, config, onProgress);
-    }
+    console.log(`[Engine] Generating image (Mode: local) with prompt:`, enhanced);
 
     // Try Local In-Browser WebGPU Inference
     const hasWebGPU = typeof navigator !== 'undefined' && !!(navigator as any).gpu && !this.isDeviceLost;
@@ -327,21 +312,17 @@ class LocalInferenceEngine {
         console.warn('[Engine] Local WebGPU execution encountered memory/driver constraints:', localGpuErr?.message || localGpuErr);
         this.isDeviceLost = true;
         this.reset();
-
-        if (mode === 'local') {
-          // In strict local mode, report the error or switch to local canvas
-          throw new Error(`Local WebGPU inference error: ${localGpuErr?.message || 'Device out of memory'}`);
-        }
+        throw new Error(`Local WebGPU inference error: ${localGpuErr?.message || 'Device out of memory'}`);
       }
     }
 
     // Auto / Fallback generation
-    console.log('[Engine] Running Adaptive Generative Engine...');
+    console.log('[Engine] Local WebGPU unavailable. Falling back to offline procedural artwork...');
     onProgress({
       status: 'generating',
       progress: 20,
-      message: 'Running Neural Diffusion Synthesis Pipeline...',
-      activeMode: 'cloud_diffusion',
+      message: 'Running Procedural Synthesis Pipeline...',
+      activeMode: 'procedural',
     });
 
     return await generateFallbackImage(enhanced, config, onProgress);

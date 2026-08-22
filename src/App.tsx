@@ -4,11 +4,11 @@ import CreationOrb from './components/CreationOrb';
 import HistoryPanel from './components/HistoryPanel';
 import WatermarkedImage from './components/WatermarkedImage';
 import PromptPresetsModal from './components/PromptPresetsModal';
-import { engine, EngineState, EngineConfig, ExecutionMode } from './lib/engine';
+import { engine, EngineState, EngineConfig } from './lib/engine';
 import { saveGeneration } from './lib/db';
 import { enhancePrompt } from './lib/promptEnhancer';
 import { PromptPreset } from './data/presets';
-import { Settings, Image as ImageIcon, Zap, History as HistoryIcon, Cpu, Cloud, Sparkles, ShieldCheck } from 'lucide-react';
+import { Settings, Image as ImageIcon, Zap, History as HistoryIcon, Cpu, Sparkles, ShieldCheck } from 'lucide-react';
 
 const STYLES = [
   "NVK Future", "Cinematic", "Realistic", "Product Render", 
@@ -21,7 +21,6 @@ export default function App() {
   const [prompt, setPrompt] = useState("");
   const [style, setStyle] = useState(STYLES[0]);
   const [resolution, setResolution] = useState(RESOLUTIONS[0]);
-  const [mode, setMode] = useState<ExecutionMode>('auto');
   const [hardwareInfo, setHardwareInfo] = useState<{ summary: string; adapterName: string; hasWebGPU: boolean }>({
     summary: "Checking hardware...",
     adapterName: "Scanning WebGPU...",
@@ -54,7 +53,7 @@ export default function App() {
     
     setGeneratedImage(null);
     setActivePipelineSource(null);
-    const config: EngineConfig = { resolution, style, mode };
+    const config: EngineConfig = { resolution, style, mode: 'local' };
     
     try {
       const imageUrl = await engine.generateImage(prompt, config, (state) => {
@@ -75,7 +74,7 @@ export default function App() {
         enhancedPrompt: enhancePrompt(prompt, style),
         style,
         resolution,
-        model: mode === 'local' ? 'mlc-stable-diffusion-v1-5-webgpu' : 'neural-diffusion-v1',
+        model: 'mlc-stable-diffusion-v1-5-webgpu',
         date: Date.now(),
         imageUrl
       });
@@ -109,28 +108,9 @@ export default function App() {
             <span>{hardwareInfo.adapterName}</span>
           </div>
 
-          <div className="flex items-center gap-1 bg-white/10 p-0.5 rounded-lg border border-white/15">
-            <button
-              onClick={() => setMode('auto')}
-              className={`px-2.5 py-1 rounded text-xs transition-all ${mode === 'auto' ? 'bg-white text-black font-semibold' : 'text-white/60 hover:text-white'}`}
-              title="Automatic: Attempts local WebGPU first, auto-recovering if VRAM is exceeded"
-            >
-              Auto
-            </button>
-            <button
-              onClick={() => setMode('local')}
-              className={`px-2.5 py-1 rounded text-xs transition-all flex items-center gap-1 ${mode === 'local' ? 'bg-emerald-500 text-black font-semibold' : 'text-white/60 hover:text-white'}`}
-              title="100% Local In-Browser WebGPU (Zero API calls, on-device compute)"
-            >
-              <Cpu size={12} /> Local WebGPU
-            </button>
-            <button
-              onClick={() => setMode('cloud')}
-              className={`px-2.5 py-1 rounded text-xs transition-all flex items-center gap-1 ${mode === 'cloud' ? 'bg-sky-400 text-black font-semibold' : 'text-white/60 hover:text-white'}`}
-              title="High-Speed Cloud Neural Diffusion"
-            >
-              <Cloud size={12} /> Cloud
-            </button>
+          <div className="flex items-center gap-1 bg-white/10 px-3 py-1.5 rounded-full border border-white/15">
+            <Cpu size={12} className="text-emerald-500" />
+            <span className="text-white font-semibold">100% Local WebGPU</span>
           </div>
         </div>
       </nav>
@@ -189,7 +169,7 @@ export default function App() {
                 <span className="font-semibold">Your Control.</span>
               </h1>
               <p className="text-white/50 font-light max-w-md leading-relaxed text-sm">
-                Generate high-definition AI imagery directly in your browser using on-device WebGPU shaders or cloud neural acceleration.
+                Generate AI imagery directly in your browser using on-device WebGPU shaders. No cloud APIs, completely offline-capable.
               </p>
             </div>
 
@@ -243,42 +223,6 @@ export default function App() {
                   </select>
                 </div>
               </div>
-
-              {/* Execution Engine Selector Row */}
-              <div className="p-3 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Cpu size={16} className={mode === 'local' ? 'text-emerald-400' : 'text-white/60'} />
-                  <div className="flex flex-col">
-                    <span className="text-xs font-semibold text-white/90">Execution Engine</span>
-                    <span className="text-[11px] text-white/50">
-                      {mode === 'local' && '100% Local WebGPU (On-Device, Zero Data Leaves Machine)'}
-                      {mode === 'cloud' && 'Cloud Neural Diffusion (High-Speed)'}
-                      {mode === 'auto' && 'Smart Auto Hybrid (WebGPU First with Graceful Neural Fallback)'}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex gap-1">
-                  <button
-                    onClick={() => setMode('auto')}
-                    className={`px-2 py-1 rounded text-xs font-mono transition-all ${mode === 'auto' ? 'bg-white text-black font-semibold' : 'bg-white/5 text-white/60 hover:text-white'}`}
-                  >
-                    Auto
-                  </button>
-                  <button
-                    onClick={() => setMode('local')}
-                    className={`px-2 py-1 rounded text-xs font-mono transition-all ${mode === 'local' ? 'bg-emerald-500 text-black font-semibold' : 'bg-white/5 text-white/60 hover:text-white'}`}
-                  >
-                    Local
-                  </button>
-                  <button
-                    onClick={() => setMode('cloud')}
-                    className={`px-2 py-1 rounded text-xs font-mono transition-all ${mode === 'cloud' ? 'bg-sky-400 text-black font-semibold' : 'bg-white/5 text-white/60 hover:text-white'}`}
-                  >
-                    Cloud
-                  </button>
-                </div>
-              </div>
-
               <button
                 onClick={handleCreate}
                 disabled={!prompt.trim() || engineState.status === 'loading_model' || engineState.status === 'generating'}

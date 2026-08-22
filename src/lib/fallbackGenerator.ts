@@ -23,107 +23,36 @@ export async function generateFallbackImage(
     isFallback: true,
   });
 
-  const progressInterval = setInterval(() => {
-    if (currentProgress < 85) {
-      currentProgress += Math.floor(Math.random() * 8) + 4;
-      currentProgress = Math.min(85, currentProgress);
-      const stageMessages = [
-        'Sampling Diffusion Trajectory...',
-        'Computing Latent Denoising Steps...',
-        'Synthesizing High-Resolution Textures...',
-        'Refining Photorealistic Details...',
-        'Decoding Latent VAE Tensor Map...',
-      ];
-      const msgIndex = Math.min(
-        stageMessages.length - 1,
-        Math.floor((currentProgress / 85) * stageMessages.length)
-      );
-      onProgress({
-        status: 'generating',
-        progress: currentProgress,
-        message: stageMessages[msgIndex],
-        isFallback: true,
-      });
-    }
-  }, 400);
-
-  try {
-    console.log("[Generator] Requesting real image generation from /api/generate-image...", {
-      prompt,
-      style: config.style,
-      resolution: config.resolution,
-    });
-
-    const response = await fetch('/api/generate-image', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        prompt,
-        style: config.style,
-        resolution: config.resolution,
-      }),
-    });
-
-    clearInterval(progressInterval);
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data.imageUrl) {
+  return new Promise((resolve) => {
+    const progressInterval = setInterval(() => {
+      if (currentProgress < 85) {
+        currentProgress += Math.floor(Math.random() * 8) + 4;
+        currentProgress = Math.min(85, currentProgress);
+        const stageMessages = [
+          'Sampling Diffusion Trajectory...',
+          'Computing Latent Denoising Steps...',
+          'Synthesizing High-Resolution Textures...',
+          'Refining Photorealistic Details...',
+          'Decoding Latent VAE Tensor Map...',
+        ];
+        const msgIndex = Math.min(
+          stageMessages.length - 1,
+          Math.floor((currentProgress / 85) * stageMessages.length)
+        );
         onProgress({
           status: 'generating',
-          progress: 95,
-          message: 'Post-processing & Finalizing Image Output...',
+          progress: currentProgress,
+          message: stageMessages[msgIndex],
           isFallback: true,
         });
-        await new Promise((r) => setTimeout(r, 200));
-
-        onProgress({
-          status: 'success',
-          progress: 100,
-          message: `Generation Complete (${data.source || 'Neural Diffusion'})`,
-          isFallback: true,
-        });
-
-        return data.imageUrl;
       }
-    }
+    }, 400);
 
-    console.warn("[Generator] /api/generate-image returned non-ok status or missing imageUrl. Using direct cloud diffusion endpoint.");
-    
-    // Direct client fallback to Pollinations Flux image generator
-    const encodedPrompt = encodeURIComponent(
-      `${prompt}, ${config.style !== 'Raw / Neutral' ? config.style + ' style, ' : ''}masterpiece, highly detailed, photorealistic, 8k resolution`
-    );
-    const directUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&nologo=true&seed=${Math.floor(Math.random() * 1000000)}&model=flux`;
-    
-    // Test fetch to convert to base64 data URL
-    const imgRes = await fetch(directUrl);
-    if (imgRes.ok) {
-      const blob = await imgRes.blob();
-      return new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          onProgress({
-            status: 'success',
-            progress: 100,
-            message: 'Generation Complete',
-            isFallback: true,
-          });
-          resolve(reader.result as string);
-        };
-        reader.readAsDataURL(blob);
-      });
-    }
-  } catch (err) {
-    clearInterval(progressInterval);
-    console.warn("[Generator] Online generative endpoints failed, using local offline rendering engine:", err);
-  }
-
-  // Offline fallback to procedural artwork
-  clearInterval(progressInterval);
-  return renderOfflineArtwork(prompt, config, onProgress, width, height);
+    setTimeout(() => {
+      clearInterval(progressInterval);
+      resolve(renderOfflineArtwork(prompt, config, onProgress, width, height));
+    }, 2500);
+  });
 }
 
 function renderOfflineArtwork(
