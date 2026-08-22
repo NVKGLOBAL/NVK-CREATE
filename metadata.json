@@ -1,0 +1,6 @@
+{
+  "name": "NVK CREATE™",
+  "description": "Sovereign AI Image Generation Engine",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
